@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#1a3050">
+<link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ponto SaaS">
+<link rel="apple-touch-icon" href="assets/icon-192.png?v=3">
+<script src="https://unpkg.com/lucide@latest"></script>
+<title>Ponto SaaS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="css/theme.css">
+<link rel="stylesheet" href="css/style.css">
+
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+
+<script src="js/config.js" defer></script>
+<script src="js/storage.js" defer></script>
+<script src="js/db.js" defer></script>
+<script src="js/auth.js" defer></script>
+<script src="js/ui.js" defer></script>
+<script src="js/app.js" defer></script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+</script>
+</head>
+<body>
+
+<div id="login-screen" style="display:flex; flex-direction:column; align-items:center; justify-content:center; height:100vh; background:var(--cor-fundo); position:fixed; top:0; left:0; width:100%; z-index:9999;">
+  <div style="background:#fff; padding:30px; border-radius:16px; box-shadow:0 4px 20px rgba(0,0,0,0.1); text-align:center; max-width:320px;">
+    <img src="assets/icon-192.png" style="width:64px;height:64px;border-radius:14px;margin-bottom:12px;" alt="logo">
+    <h2 style="color:var(--cor-primaria); margin-bottom:6px;">Ponto de Campo</h2>
+    <p style="font-size:13px; color:var(--cor-texto-mutado); margin-bottom:20px;">Faça login para acessar seu ponto.</p>
+    <button id="btn-login" onclick="fazerLogin()" style="background:var(--cor-primaria); color:#fff; border:none; padding:14px 20px; border-radius:10px; font-weight:700; font-size:15px; cursor:pointer; width:100%; display:flex; align-items:center; justify-content:center; gap:10px;">
+      <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#fff" d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.615Z"/><path fill="#fff" d="M9 18c2.43 0 4.467-.806 5.956-2.18l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.584-5.036-3.711H.957v2.332A8.997 8.997 0 0 0 9 18Z"/><path fill="#fff" d="M3.964 10.71A5.41 5.41 0 0 1 3.682 9c0-.593.102-1.17.282-1.71V4.958H.957A8.996 8.996 0 0 0 0 9c0 1.452.348 2.827.957 4.042l3.007-2.332Z"/><path fill="#fff" d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.958L3.964 6.29C4.672 4.163 6.656 3.58 9 3.58Z"/></svg>
+      Entrar com Google
+    </button>
+    <button onclick="limpezaTotal()" class="btn-reset">🔄 Atualizar App e Resetar</button>
+    <p id="login-msg" style="margin-top:15px; font-size:12px; color:var(--cor-erro); font-weight:bold; min-height:18px;"></p>
+  </div>
+</div>
+
+<div id="wait-screen" style="display:none;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:var(--cor-fundo);position:fixed;top:0;left:0;width:100%;z-index:9998;text-align:center;padding:32px;">
+  <div style="background:#fff;padding:32px 24px;border-radius:20px;box-shadow:0 4px 24px rgba(0,0,0,.08);max-width:320px;width:100%;">
+    <div style="font-size:48px;margin-bottom:16px;" id="wait-icon">⚙️</div>
+    <div id="wait-title" style="font-size:18px;font-weight:800;color:var(--cor-primaria);margin-bottom:8px;">Configurando seu app</div>
+    <div id="wait-msg" style="font-size:14px;color:var(--cor-texto-mutado);line-height:1.6;margin-bottom:20px;">Criando sua planilha personalizada...</div>
+    <div style="width:100%;height:4px;background:#f1f5f9;border-radius:4px;overflow:hidden;">
+      <div id="wait-bar" style="height:100%;background:var(--cor-primaria);border-radius:4px;width:10%;transition:width 1s;"></div>
+    </div>
+    <button onclick="sair()" style="margin-top:20px;background:none;border:none;color:var(--cor-texto-mutado);font-size:12px;cursor:pointer;font-family:inherit;">Cancelar e sair</button>
+  </div>
+</div>
+
+<div id="app-content" style="display:none;">
+    <div class="hdr">
+      <div class="hdr-row">
+        <div class="hdr-info">
+          <div class="hdr-nome" id="hnome">Ponto</div>
+          <div class="hdr-sub"  id="hsub">—</div>
+        </div>
+        <div class="hdr-data" id="hdata">—</div>
+      </div>
+      <div class="syncbar" id="syncbar">⏳ Carregando...</div>
+      <div class="tabs">
+        <div class="tab on" onclick="irAba('ponto')"><i data-lucide="clock" class="ti"></i>PONTO</div>
+        <div class="tab" onclick="irAba('hist')"><i data-lucide="clipboard-list" class="ti"></i>HISTÓRICO</div>
+        <div class="tab" onclick="irAba('fech')"><i data-lucide="wallet" class="ti"></i>FECHAMENTO</div>
+        <div class="tab" onclick="irAba('cfg')"><i data-lucide="settings" class="ti"></i>CONFIG</div>
+        <div class="tab" id="tab-admin" style="display:none;" onclick="irAba('admin')"><i data-lucide="shield" class="ti"></i>ADMIN</div>
+      </div>
+    </div>
+
+    <div class="sec on" id="sec-ponto">
+      <div class="fila" id="fila">⏳ <span id="fila-txt"></span></div>
+      <div class="navd">
+        <button class="btn-lixeira" onclick="apagarDiaTodo()"><i data-lucide="trash-2"></i></button>
+        <button class="nbtn" onclick="navDia(-1)"><i data-lucide="chevron-left"></i>ANT</button>
+        <div class="nc">
+          <div class="nl" id="nlabel">HOJE</div>
+          <div class="ns" id="nsub">—</div>
+        </div>
+        <button class="nbtn" id="btn-prox" onclick="navDia(1)">PRÓ<i data-lucide="chevron-right"></i></button>
+      </div>	
+      
+      <div class="grade" id="grade-main"></div>
+      
+      <div class="xbox-bar" onclick="toggleExtra()">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--cor-texto-mutado);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span>Horas Extra</span>
+        </div>
+        <span id="xseta" style="font-size:12px;color:var(--cor-texto-mutado);">▼</span>
+      </div>
+      <div class="xbox" id="xbox"><div class="grade" id="grade-extra"></div></div>
+
+      <div class="xbox-bar" onclick="toggleAdic()">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--cor-texto-mutado);stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+          <span>Adicional do dia</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="adic-bar-label" style="font-size:12px;font-weight:700;color:var(--cor-alerta);display:none;"></span>
+          <span id="adic-seta" style="font-size:12px;color:var(--cor-texto-mutado);">▼</span>
+        </div>
+      </div>
+      <div class="xbox" id="xbox-adic">
+        <div style="display:flex;align-items:center;gap:8px;padding:4px 0 12px;">
+          <input type="number" id="inp-adic-custom" inputmode="decimal" min="0" max="500"
+            placeholder="Digite a % do adicional"
+            style="flex:1;padding:10px 14px;border:1.5px solid #e2e8f0;border-radius:12px;font-size:15px;font-weight:700;font-family:inherit;color:var(--cor-texto);outline:none;-webkit-appearance:none;">
+          <button onclick="setAdicFromInput()" style="background:var(--cor-primaria);color:#fff;border:none;border-radius:12px;padding:10px 16px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap;touch-action:manipulation;font-family:inherit;">
+            Aplicar
+          </button>
+        </div>
+      </div>
+      
+      <div class="card">
+        <div class="ctit">Resumo do dia</div>
+        <div class="rw"><span class="rl">Horas trabalhadas</span><span class="rv" id="r-h">—</span></div>
+        <div class="rw"><span class="rl">Valor hora</span><span class="rv o" id="r-vh">—</span></div>
+        <div class="rw"><span class="rl">Total do dia</span><span class="rv g" id="r-vd">—</span></div>
+        <div class="rw"><span class="rl">Acumulado mês</span><span class="rv g" id="r-vm">—</span></div>
+      </div>
+
+      <div class="card" style="margin-top:14px; padding:16px;">
+        <div class="input-group" style="margin-bottom:0;">
+          <label>📝 Observação</label>
+          <textarea class="obin" id="obs" rows="2" placeholder="Ocorrências ou local do dia..."></textarea>
+        </div>
+        <button class="btn verde" style="margin-top:14px;margin-bottom:0;" onclick="salvarObs()">✔ Salvar Observação</button>
+      </div>
+
+      <button class="btn azul" onclick="sincronizar()" style="margin-top:12px">🔄 Sincronizar com planilha</button>
+    </div>
+
+    <div class="sec" id="sec-hist">
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="overflow-x:auto">
+          <table class="tb">
+            <thead><tr><th>DATA</th><th>DIA</th><th>ENTRADA</th><th>ALM↓</th><th>ALM↑</th><th>SAÍDA</th><th>HORAS</th><th>R$</th></tr></thead>
+            <tbody id="tbody-hist"></tbody>
+          </table>
+        </div>
+        <div style="padding:8px 12px;font-size:11px;color:var(--cor-texto-mutado);display:flex;align-items:center;gap:6px">
+          <i data-lucide="pencil" style="width:14px;height:14px"></i> Toque numa linha para editar.
+        </div>
+      </div>
+    </div>
+
+    <div class="sec" id="sec-fech">
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="ftb"><tbody>
+          <tr class="fsec"><td colspan="2">PERÍODO</td></tr>
+          <tr><td class="flbl">Mês</td><td class="fval" id="f-mes">—</td></tr>
+          <tr><td class="flbl">Período</td><td class="fval" id="f-per" style="font-size:12px">—</td></tr>
+          <tr class="fsec"><td colspan="2">HORAS</td></tr>
+          <tr><td class="flbl">Horas normais</td><td class="fval" id="f-hn">—</td></tr>
+          <tr><td class="flbl">Horas c/ adicional</td><td class="fval" id="f-hf">—</td></tr>
+          <tr><td class="flbl">Total horas</td><td class="fval" id="f-ht">—</td></tr>
+          <tr class="fsec"><td colspan="2">FINANCEIRO</td></tr>
+          <tr><td class="flbl">Valor normal</td><td class="fval" id="f-vn">—</td></tr>
+          <tr><td class="flbl">Valor c/ adicional</td><td class="fval" id="f-vf">—</td></tr>
+          <tr class="ftot"><td class="flbl">TOTAL A RECEBER</td><td class="fval" id="f-tot">—</td></tr>
+          <tr><td class="flbl" style="color:var(--cor-texto-mutado);font-size:11px;">Mês anterior</td><td class="fval" id="f-ant" style="color:var(--cor-texto-mutado);font-size:12px;">—</td></tr>
+        </tbody></table>
+      </div>
+      <div class="card" style="padding:0;overflow:hidden">
+        <div style="padding:10px 12px;font-size:10px;font-weight:700;color:var(--cor-texto-mutado);text-transform:uppercase;letter-spacing:.8px">Dias do período</div>
+        <div style="overflow-x:auto">
+          <table class="tb">
+            <thead><tr><th>DATA</th><th>DIA</th><th>HORAS</th><th>VH</th><th>TOTAL</th></tr></thead>
+            <tbody id="tbody-fech"></tbody>
+          </table>
+        </div>
+      </div>
+      <button class="btn azul" onclick="imprimirCartao()" style="margin-top:4px;">🖨️ Gerar Cartão Ponto (PDF)</button>
+      <div style="font-size:11px;color:var(--cor-texto-mutado);text-align:center;padding:4px 0 12px">Período: dia 21 do mês anterior → dia 20 do mês atual</div>
+      <button class="btn azul" onclick="abrirFechar()">📁 Fechar Mês e Arquivar</button>
+    </div>
+
+    <div class="sec" id="sec-cfg">
+      <div class="card" style="padding:0;overflow:hidden">
+        <table class="ctb">
+          <tr><td class="clbl">Nome</td>            <td><input class="cin" id="cn"></td></tr>
+          <tr><td class="clbl">Empresa</td>         <td><input class="cin" id="ce"></td></tr>
+          <tr><td class="clbl">Função</td>          <td><input class="cin" id="cf"></td></tr>
+          <tr><td class="clbl">Valor hora (R$)</td> <td><input class="cin" id="cvh" type="number" step="0.5" min="0"></td></tr>
+        </table>
+        <div class="assarea">
+          <div style="font-size:10px;font-weight:700;color:var(--cor-texto-mutado);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px">✍️ Assinatura (cartão ponto)</div>
+          
+          <div id="ass-preview-wrap" style="display:none;margin-bottom:10px;text-align:center;">
+            <div id="ass-preview-text" class="ass-estilo"></div>
+          </div>
+          
+          <div style="font-size:12px;color:var(--cor-texto-mutado);margin-bottom:8px;">
+            Sua assinatura será gerada em estilo cursivo automático. Digite seu nome acima e ative.
+          </div>
+          <button class="btn azul" style="margin-bottom:8px;padding:11px" onclick="gerarAssCursiva()">✍️ Usar nome como assinatura</button>
+          <button class="btn rojo" style="padding:9px;font-size:12px;margin-bottom:0" onclick="removerAss()"><i data-lucide="trash-2"></i> Remover assinatura</button>
+        </div>
+      </div>
+      <button class="btn verde" onclick="salvarCfg()" style="margin-top:4px">💾 Salvar configurações</button>
+      <button class="btn rojo" style="margin-top:10px; border:1px solid var(--cor-erro);" onclick="sair()">🚪 Sair / Deslogar</button>
+    </div>
+
+    <div class="sec" id="sec-admin">
+      <div class="card" style="padding:16px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
+          <div class="ctit" style="margin:0;">👥 Usuários</div>
+          <button onclick="carregarAdmin()" style="background:#f1f5f9;border:none;border-radius:8px;padding:6px 12px;font-size:12px;font-weight:700;color:var(--cor-texto-mutado);cursor:pointer;touch-action:manipulation;">↻ Atualizar</button>
+        </div>
+
+        <div style="font-size:10px;font-weight:700;color:var(--cor-alerta);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;">⏳ Aguardando aprovação</div>
+        <div id="admin-pendentes">
+          <div style="color:var(--cor-texto-mutado);font-size:13px;text-align:center;padding:12px;">Carregando...</div>
+        </div>
+
+        <div style="height:1px;background:#f1f5f9;margin:16px 0;"></div>
+
+        <div style="font-size:10px;font-weight:700;color:var(--cor-sucesso);text-transform:uppercase;letter-spacing:.6px;margin-bottom:8px;">✅ Ativos / Suspensos</div>
+        <div id="admin-ativos">
+          <div style="color:var(--cor-texto-mutado);font-size:13px;text-align:center;padding:12px;">Carregando...</div>
+        </div>
+      </div>
+    </div>
+</div>
+
+<div class="mbg" id="m-hora">
+  <div class="modal">
+    <div class="mtop" id="m-tit">Editar horário</div>
+    <div class="mbody">
+      <div class="mf"><label for="m-dt">Data</label><input type="date" id="m-dt"></div>
+      <div class="mf"><label for="m-hr" id="m-lbl">Horário</label><input type="time" id="m-hr"></div>
+    </div>
+    <div class="mbtns">
+      <button class="mbdel" onclick="apagarH()"><i data-lucide="trash-2"></i>Apagar</button>
+      <button class="mbx"   onclick="fecharM('m-hora')">Cancelar</button>
+      <button class="mbok"  onclick="confirmarH()">✔ Salvar</button>
+    </div>
+  </div>
+</div>
+
+<div class="mbg" id="m-fechar">
+  <div class="modal">
+    <div class="mtop" style="background:var(--cor-sucesso)">📁 Fechar Mês</div>
+    <div class="mbody">
+      <p style="font-size:14px;color:var(--cor-texto);margin-bottom:12px;line-height:1.5">
+        Os lançamentos serão copiados para a aba <b style="color:var(--cor-sucesso)" id="m-nomemes">—</b> e a aba <b>Ponto</b> será limpa.
+      </p>
+      <div class="aviso">⚠️ Esta ação não pode ser desfeita.</div>
+      <div style="font-size:15px;font-weight:700;color:var(--cor-texto);margin-top:8px;">Total deste mês: <span style="color:var(--cor-sucesso)" id="m-total">—</span></div>
+    </div>
+    <div class="mbtns">
+      <button class="mbx"  onclick="fecharM('m-fechar')">Cancelar</button>
+      <button class="mbok" id="btn-fechar-ok" onclick="execFechar()">📁 Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<div id="cartao-overlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#fff;flex-direction:column;-webkit-overflow-scrolling:touch;">
+  <div style="background:var(--cor-primaria);color:#fff;padding:12px 16px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;position:sticky;top:0;z-index:2;">
+    <span style="font-size:14px;font-weight:700;">🖨️ Cartão Ponto</span>
+    <div style="display:flex;gap:10px;align-items:center;">
+      <button onclick="printCartao()" style="background:var(--cor-sucesso);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">🖨️ Imprimir</button>
+      <button onclick="fecharCartaoOverlay()" style="background:rgba(255,255,255,.2);color:#fff;border:none;border-radius:8px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;">✕ Fechar</button>
+    </div>
+  </div>
+  <div id="cartao-scroll" style="flex:1;overflow-y:auto;overflow-x:auto;padding:12px;background:var(--cor-fundo);-webkit-overflow-scrolling:touch;">
+    <div id="cartao-inner"></div>
+  </div>
+</div>
+
+</body>
+</html>
